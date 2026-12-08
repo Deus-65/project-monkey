@@ -10,6 +10,8 @@ public class FirstPersonController : MonoBehaviour
 
     private bool isSprintingInput;
     private bool IsSprinting => canSprint && isSprintingInput && (!useStamina || currentStamina > 0);
+    public bool IsHanging => state == MovementState.hanging;
+    public bool CanDiveNow => canDive && state == MovementState.air && !hasDived && (!useStamina || currentStamina >= diveStaminaCost);
 
     [Header("Functional Optionas")]
     [SerializeField] private bool canSprint = true;
@@ -34,9 +36,9 @@ public class FirstPersonController : MonoBehaviour
     [SerializeField] private float airAcceleration = 3f;
     private Vector3 currentLedgeNormal;
 
-    [Header("Kamera & Fare Ayarlarý")]
-    [Tooltip("Fare dönüþ hýzýný buradan ayarlayabilirsin (Örn: 0.1 veya 0.5)")]
-    public float lookSensitivity = 0.2f; // Baþlangýç için düþük bir deðer veriyoruz
+    [Header("Kamera & Fare Ayarlarï¿½")]
+    [Tooltip("Fare dï¿½nï¿½ï¿½ hï¿½zï¿½nï¿½ buradan ayarlayabilirsin (ï¿½rn: 0.1 veya 0.5)")]
+    public float lookSensitivity = 0.2f; // Baï¿½langï¿½ï¿½ iï¿½in dï¿½ï¿½ï¿½k bir deï¿½er veriyoruz
 
     [Header("Look Prameters")]
     [SerializeField, Range(1, 10)] private float lookSpeedX = 2.0f;
@@ -359,16 +361,16 @@ public class FirstPersonController : MonoBehaviour
 
     private void HandleMouseLook()
     {
-        // 1. Yeni Input sisteminden gelen ham veriyi Hassasiyet (Sensitivity) çarpanýmýzla yumuþatýyoruz
+        // 1. Yeni Input sisteminden gelen ham veriyi Hassasiyet (Sensitivity) ï¿½arpanï¿½mï¿½zla yumuï¿½atï¿½yoruz
         float mouseX = mouseInput.x * lookSensitivity;
         float mouseY = mouseInput.y * lookSensitivity;
 
-        // 2. Yukarý/Aþaðý bakma (X ekseninde dönüþ ve sýnýrlandýrma)
+        // 2. Yukarï¿½/Aï¿½aï¿½ï¿½ bakma (X ekseninde dï¿½nï¿½ï¿½ ve sï¿½nï¿½rlandï¿½rma)
         rotationX -= mouseY * lookSpeedY;
         rotationX = Mathf.Clamp(rotationX, -upperLookLimit, lowerLookLimit);
         playerCamera.transform.localRotation = Quaternion.Euler(rotationX, 0, 0);
 
-        // 3. Saða/Sola bakma (Karakterin kendi Y ekseni etrafýnda dönüþü)
+        // 3. Saï¿½a/Sola bakma (Karakterin kendi Y ekseni etrafï¿½nda dï¿½nï¿½ï¿½ï¿½)
         transform.rotation *= Quaternion.Euler(0, mouseX * lookSpeedX, 0);
     }
 
@@ -425,7 +427,7 @@ public class FirstPersonController : MonoBehaviour
 
     private void HandleCrouch()
     {
-        // YENÝ: Asýlýyken eðilme tuþuna basarsa tutunmayý býrakýr ve düþer
+        // YENï¿½: Asï¿½lï¿½yken eï¿½ilme tuï¿½una basarsa tutunmayï¿½ bï¿½rakï¿½r ve dï¿½ï¿½er
         if (state == MovementState.hanging) { state = MovementState.air; return; }
 
         if (!canCrouch || !characterController.isGrounded || duringCrouchAnimation) return;
@@ -487,12 +489,12 @@ public class FirstPersonController : MonoBehaviour
         zoomRoutine = StartCoroutine(ToggleZoom(isEnter));
     }
 
-    // 1. Iþýn yollayýp objeyi algýlayan ve Kursorü deðiþtiren metot (Update içinde çalýþmalý)
+    // 1. Iï¿½ï¿½n yollayï¿½p objeyi algï¿½layan ve Kursorï¿½ deï¿½iï¿½tiren metot (Update iï¿½inde ï¿½alï¿½ï¿½malï¿½)
     private void HandleInteractionCheck()
     {
         if (Physics.Raycast(playerCamera.ViewportPointToRay(interactionRayPoint), out RaycastHit hit, interactionDistance))
         {
-            // Eðer çarptýðýmýz obje 9. Katmandaysa (Interactable layer)
+            // Eï¿½er ï¿½arptï¿½ï¿½ï¿½mï¿½z obje 9. Katmandaysa (Interactable layer)
             if (hit.collider.gameObject.layer == 9)
             {
                 if (currentInteractable == null || hit.collider.gameObject.GetInstanceID() != currentInteractable.gameObject.GetInstanceID())
@@ -506,18 +508,18 @@ public class FirstPersonController : MonoBehaviour
                     }
                 }
             }
-            else // Objeden baþka bir þeye (duvara vs) baktýk
+            else // Objeden baï¿½ka bir ï¿½eye (duvara vs) baktï¿½k
             {
                 ResetInteraction();
             }
         }
-        else // Boþluða baktýk
+        else // Boï¿½luï¿½a baktï¿½k
         {
             ResetInteraction();
         }
     }
 
-    // Güvenli sýfýrlama metodu
+    // Gï¿½venli sï¿½fï¿½rlama metodu
     private void ResetInteraction()
     {
         if (currentInteractable != null)
@@ -525,20 +527,20 @@ public class FirstPersonController : MonoBehaviour
             currentInteractable.OnLoseFocus();
             currentInteractable = null;
 
-            // KURSORU SIFIRLA: Artýk boþluða bakýyoruz!
+            // KURSORU SIFIRLA: Artï¿½k boï¿½luï¿½a bakï¿½yoruz!
             if (PointerPromptManager.Instance != null)
                 PointerPromptManager.Instance.ChangePointerState(PointerPromptManager.PointerState.Empty);
         }
     }
 
-    // 2. YENÝ INPUT SÝSTEMÝ ÝLE ETKÝLEÞÝM: (Input.GetKeyDown BURADAN SÝLÝNDÝ)
-    // Bu metot artýk Update içinde deðil, OnEnable içindeki 'interactKeyborad.performed += ...' eventi ile tetiklenecek!
+    // 2. YENï¿½ INPUT Sï¿½STEMï¿½ ï¿½LE ETKï¿½LEï¿½ï¿½M: (Input.GetKeyDown BURADAN Sï¿½Lï¿½NDï¿½)
+    // Bu metot artï¿½k Update iï¿½inde deï¿½il, OnEnable iï¿½indeki 'interactKeyborad.performed += ...' eventi ile tetiklenecek!
     private void HandleInteactionInput()
     {
         if (currentInteractable != null && Physics.Raycast(playerCamera.ViewportPointToRay(interactionRayPoint), out RaycastHit hit, interactionDistance, interactionLayer))
         {
             currentInteractable.OnInteract();
-            ResetInteraction(); // Eþyayý aldýysak/kullandýysak kursorü ve veriyi sýfýrla
+            ResetInteraction(); // Eï¿½yayï¿½ aldï¿½ysak/kullandï¿½ysak kursorï¿½ ve veriyi sï¿½fï¿½rla
         }
     }
 
@@ -602,7 +604,7 @@ public class FirstPersonController : MonoBehaviour
 
         if (state != MovementState.hanging) return;
 
-        // Asýlýyken W'ya basarsa güvenle týrman
+        // Asï¿½lï¿½yken W'ya basarsa gï¿½venle tï¿½rman
         if (rawInput.y > 0)
         {
             StartCoroutine(PerformClimb(currentLedgePoint));
@@ -773,6 +775,7 @@ public class FirstPersonController : MonoBehaviour
         {
             currentStamina -= diveStaminaCost;
             OnStaminaChance?.Invoke(currentStamina);
+            OnStaminaChance?.Invoke(currentStamina);
         }
         
 
@@ -815,16 +818,16 @@ public class FirstPersonController : MonoBehaviour
         state = MovementState.hanging;
         moveDirection = Vector3.zero;
 
-        // Maymunun durmasý gereken yer: Kenarýn biraz aþaðýsý ve duvarýn dýþ cephesi
+        // Maymunun durmasÄ± gereken yer: KenarÄ±n biraz aÅŸaÄŸÄ±sÄ± ve duvarÄ±n dï¿½ï¿½ cephesi
         Vector3 hangOffset = (wallNormal * 0.15f) - new Vector3(0, characterController.height / 1.5f, 0);
         Vector3 hangPosition = targetPosition + hangOffset;
 
         float timeElapsed = 0;
-        float snapTime = 0.15f; // Havadan duvara mýknatýs gibi çekilme süresi
+        float snapTime = 0.15f; // Havadan duvara mï¿½knatï¿½s gibi ï¿½ekilme sï¿½resi
 
         while (timeElapsed < snapTime)
         {
-            // Karakteri havada donduðu yerden alýp, tam kenara yumuþakça oturt
+            // Karakteri havada donduï¿½u yerden alï¿½p, tam kenara yumuï¿½akï¿½a oturt
             Vector3 snapDirection = (hangPosition - transform.position);
             characterController.Move(snapDirection * 10f * Time.deltaTime);
 
