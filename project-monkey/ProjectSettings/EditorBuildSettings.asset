@@ -12,7 +12,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Basement.unity
     guid: cb03a30d7e882844cb77e95e7c784385
   - enabled: 1
-    path: Assets/Scenes/tent.unity
+    path: Assets/Scenes/Outside-Hub.unity
     guid: 6b782d300f59b16408cdd39273b7f100
   - enabled: 1
     path: Assets/Scenes/playground.unity
