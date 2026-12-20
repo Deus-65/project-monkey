@@ -1,35 +1,48 @@
-using UnityEngine;
-using UnityEngine.UI; // Image (Kararma efekti) için gerekli
-using UnityEngine.SceneManagement; // Sahne yüklemek için gerekli
-using System.Collections; // Coroutine (zamanlayýcý) için gerekli
+ using UnityEngine;
+using UnityEngine.UI; // Image (Kararma efekti) iï¿½in gerekli
+using UnityEngine.SceneManagement; // Sahne yï¿½klemek iï¿½in gerekli
+using System.Collections; // Coroutine (zamanlayï¿½cï¿½) iï¿½in gerekli
 
 public class LevelTransitionButton : Interactable
 {
-    [Header("Ses Ayarlarý")]
+    [Header("Ses AyarlarÄ±")]
     public AudioClip interactSound;
 
-    [Header("Sahne Ayarlarý")]
-    public string nextSceneName = "Level2"; // Yüklenecek sahnenin tam adý
+    [Header("Sahne ve DoÄŸma NoktasÄ±")]
+    public string nextSceneName = "Level2"; // YÃ¼klenecek sahnenin tam adÄ±
+    public SpawnPointID targetSpawnPoint = SpawnPointID.Default;
+
+    [Header("BÃ¶lge Kilitleme")]
+    public AreaType areaType = AreaType.None;
+    [Tooltip("Ä°ÅŸaretli DEÄžÄ°LSE giriÅŸ butonudur (bÃ¶lge tamamlandÄ±ysa kilitlenir). Ä°ÅŸaretliyse Ã§Ä±kÄ±ÅŸ butonudur (Ã§Ä±kÄ±nca bÃ¶lgeyi kilitler).")]
+    public bool isReturnExit = false;
 
     [Header("Buton Animasyonu")]
     public Animator buttonAnimator;
-    public string pushTriggerName = "Push"; // Buton basýlma animasyonunun Trigger adý
-    [Tooltip("Animasyonun oynayýp bitmesi için beklenecek süre (saniye)")]
+    public string pushTriggerName = "Push"; // Buton basÄ±lma animasyonunun Trigger adÄ±
+    [Tooltip("Animasyonun oynayÄ±p bitmesi iÃ§in beklenecek sÃ¼re (saniye)")]
     public float animationWaitTime = 1.0f;
 
-    [Header("Kararma (Fade) Ayarlarý")]
-    public Image fadeImage; // Ekraný kaplayan siyah UI resmi
-    [Tooltip("Ekranýn tamamen siyah olma süresi (saniye)")]
+    [Header("Kararma (Fade) AyarlarÄ±")]
+    public Image fadeImage; // EkranÄ± kaplayan siyah UI resmi
+    [Tooltip("EkranÄ±n tamamen siyah olma sÃ¼resi (saniye)")]
     public float fadeDuration = 1.5f;
 
-    private bool isTriggered = false; // Butona birden fazla basýlmasýný engeller
+    private bool isTriggered = false; // Butona birden fazla basÄ±lmasÄ±nÄ± engeller
 
     public override void OnFocus()
     {
         if (isTriggered) return;
 
         if (PointerPromptManager.Instance != null)
-            PointerPromptManager.Instance.ChangePointerState(PointerPromptManager.PointerState.Possible);
+        {
+            bool isLocked = !isReturnExit && GameProgress.IsAreaCompleted(areaType);
+            PointerPromptManager.Instance.ChangePointerState(
+                isLocked
+                    ? PointerPromptManager.PointerState.Impossible
+                    : PointerPromptManager.PointerState.Possible
+            );
+        }
     }
 
     public override void OnLoseFocus()
@@ -42,58 +55,69 @@ public class LevelTransitionButton : Interactable
 
     public override void OnInteract()
     {
-        // Eðer butona zaten basýldýysa hiçbir þey yapma
         if (isTriggered) return;
 
-        isTriggered = true;
-        print("Geçiþ butonuna basýldý! Sekans baþlýyor...");
-
-        if (interactSound != null)
+        // GiriÅŸ butonuysa ve o bÃ¶lge zaten tamamlandÄ±ysa geÃ§iÅŸi engelle
+        if (!isReturnExit && GameProgress.IsAreaCompleted(areaType))
         {
-            AudioSource.PlayClipAtPoint(interactSound, transform.position);
+            print("Bu bÃ¶lge zaten tamamlandÄ± ve kilitlendi!");
+            return;
         }
 
-        // Kursorü temizle
+        isTriggered = true;
+        print("GeÃ§iÅŸ butonuna basÄ±ldÄ±! Sekans baÅŸlÄ±yor...");
+
+        if (interactSound != null)
+            AudioSource.PlayClipAtPoint(interactSound, transform.position);
+
         if (PointerPromptManager.Instance != null)
             PointerPromptManager.Instance.ChangePointerState(PointerPromptManager.PointerState.Empty);
 
-        // Sinematik geçiþ sürecini (Coroutine) baþlat
         StartCoroutine(TransitionSequence());
     }
 
-    // Adým adým çalýþan zamanlayýcý fonksiyon
     private IEnumerator TransitionSequence()
     {
-        // 1. ADIM: Buton Animasyonunu Oynat
+        // 1. ADIM: Buton animasyonu atanmÄ±ÅŸsa oynat ve bekle
         if (buttonAnimator != null)
         {
             buttonAnimator.SetTrigger(pushTriggerName);
+
+            if (animationWaitTime > 0f)
+                yield return new WaitForSeconds(animationWaitTime);
         }
 
-        // 2. ADIM: Animasyonun bitmesini bekle
-        yield return new WaitForSeconds(animationWaitTime);
-
-        // 3. ADIM: Ekraný yavaþça karart (Fade to Black)
+        // 2. ADIM: EkranÄ± yavaÅŸÃ§a karart (Fade to Black)
         if (fadeImage != null)
         {
-            fadeImage.gameObject.SetActive(true); // Önce resmi görünür yap
+            fadeImage.gameObject.SetActive(true);
             Color fadeColor = fadeImage.color;
-            float timer = 0f;
+            fadeColor.a = 0f;
+            fadeImage.color = fadeColor;
 
-            // Zaman geçtikçe resmin Alpha (saydamlýk) deðerini 0'dan 1'e doðru artýr
+            float timer = 0f;
             while (timer < fadeDuration)
             {
                 timer += Time.deltaTime;
                 fadeColor.a = Mathf.Lerp(0f, 1f, timer / fadeDuration);
                 fadeImage.color = fadeColor;
-                yield return null; // Bir sonraki frame'i (kareyi) bekle
+                yield return null;
             }
+
+            fadeColor.a = 1f;
+            fadeImage.color = fadeColor;
         }
 
-        // Ufak bir es ver (tam siyah ekranda yarým saniye bekle)
+        // Tam siyah ekranda yarÄ±m saniye bekle
         yield return new WaitForSeconds(0.5f);
 
-        // 4. ADIM: Sonraki sahneyi yükle
+        // 3. ADIM: Ã‡Ä±kÄ±ÅŸsa (ve gÃ¶rev yapÄ±ldÄ±ysa) bÃ¶lgeyi kilitle, doÄŸma noktasÄ±nÄ± kaydet
+        if (isReturnExit)
+            GameProgress.TryCompleteArea(areaType);
+
+        GameProgress.NextSpawnPoint = targetSpawnPoint;
+
+        // 4. ADIM: Sonraki sahneyi yÃ¼kle
         SceneManager.LoadScene(nextSceneName);
     }
 }
